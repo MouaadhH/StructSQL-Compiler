@@ -1,4 +1,4 @@
-from tokens import TokenType ,Token
+from .tokens import TokenType ,Token
 import re
 Keyword = {
     "CREATE": TokenType.CREATE,
@@ -87,7 +87,8 @@ class Lexer:
         start_line = self.line
         result = ""
     
-        while self.current_char is not None and self.current_char.isalnum():
+        while (
+            self.current_char is not None and self.current_char.isascii() and self.current_char.isalnum()):
     
             result += self.current_char
     
@@ -274,9 +275,3 @@ class Lexer:
                 break
     
         return tokens
-    
-
-
-
-
-

@@ -1,0 +1,18 @@
+Start -> PROGRAMME IDENT SEMICOLON Instructions FIN EOF ---1
+
+Instructions -> CREATE TABLE IDENT LPAREN IDENT TYPE ParamCreate RPAREN SEMICOLON Instructions ---2 
+Instructions -> INSERT INTO IDENT VALUES LPAREN Value ParamInsert RPAREN SEMICOLON Instructions ---3
+Instructions -> SELECT SelectTail 4
+Instructions -> epsilon 5 
+
+SelectTail -> STAR FROM IDENT Condition SEMICOLON Instructions 6
+SelectTail -> IDENT ParamSelect FROM IDENT Condition SEMICOLON Instructions 7
+
+ParamCreate -> COMMA IDENT TYPE ParamCreate 8/ epsilon 9
+ParamInsert -> COMMA Value ParamInsert 10/ epsilon 11 
+ParamSelect -> COMMA IDENT ParamSelect 12/ epsilon 13 
+Condition -> WHERE IDENT OPERATOR Value 14/ epsilon 15 
+
+Value -> INTEGER_LITERAL 16 / REAL_LITERAL 17 / STRING_LITERAL  18 
+TYPE -> INTEGER 19 / REAL 20/ STRING LBRACKET INTEGER_LITERAL RBRACKET 21 
+OPERATOR -> EQUAL 22/ NOT_EQUAL 23/ LESS 24/ GREATER 25/ LESS_EQUAL 26/ GREATER_EQUAL 17
