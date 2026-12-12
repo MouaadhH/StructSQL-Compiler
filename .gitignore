@@ -28,8 +28,13 @@ htmlcov/
 # =========================
 # Generated output
 # =========================
+# =========================
+# Generated output
+# =========================
 output/*
 !output/.gitkeep
+!output/RUN.c
+!output/Students.dat
 
 # =========================
 # C compilation artifacts
@@ -37,7 +42,9 @@ output/*
 *.exe
 *.o
 *.obj
-
+*.exe
+*.dat
+*.pyc
 # =========================
 # Operating system
 # =========================
