@@ -1,4 +1,5 @@
 from src.AST.nodes import CreateTable, Insert, Select
+from src.diagnostics.errors import ErrorType, CompilerError, Diagnostic
 import json
 
 class CGenerator:

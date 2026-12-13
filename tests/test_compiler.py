@@ -27,6 +27,7 @@ def test_complete_compilation():
     assert isinstance(ast, Program)
     assert ast.name == "University"
     assert len(ast.instructions) == 3
+    assert not compiler.diagnostics.has_errors()
 
 
 def test_compilation_with_invalid_syntax():
@@ -38,11 +39,10 @@ def test_compilation_with_invalid_syntax():
 
     compiler = Compiler(source)
 
-    try:
-        compiler.compile()
-        assert False, "Expected a syntax error"
-    except SyntaxError:
-        pass
+    ast = compiler.compile()
+
+    assert ast is None
+    assert compiler.diagnostics.has_errors()
 
 
 def test_compilation_with_semantic_error():
@@ -56,8 +56,7 @@ def test_compilation_with_semantic_error():
 
     compiler = Compiler(source)
 
-    try:
-        compiler.compile()
-        assert False, "Expected a semantic error"
-    except ValueError:
-        pass
+    ast = compiler.compile()
+
+    assert ast is None
+    assert compiler.diagnostics.has_errors()

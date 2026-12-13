@@ -1,5 +1,10 @@
 from .tokens import TokenType ,Token
 import re
+from src.diagnostics.errors import (
+    ErrorType,
+    CompilerError,
+    Diagnostic
+)
 Keyword = {
     "CREATE": TokenType.CREATE,
     "SELECT": TokenType.SELECT,
@@ -44,13 +49,13 @@ Operators = {
 
 class Lexer:
 
-    def __init__(self, source):
+    def __init__(self, source,diagnostics=None):
 
         self.source = source
         self.position = 0
         self.line = 1
         self.column = 1
-
+        self.diagnostics = diagnostics if diagnostics is not None else Diagnostic()
         self.current_char = (
             self.source[self.position]
             if self.source else None
@@ -132,9 +137,17 @@ class Lexer:
     
         if self.current_char == ".":
             if self.peek() is None or not self.peek().isdigit():
-                raise ValueError(
-                    f"Invalid real number at line {start_line}, column {start_column}"
+                self.diagnostics.add_error(
+                    CompilerError(
+                        ErrorType.LEXICAL,
+                        f"Invalid real number '{result}.'",
+                        start_line,
+                        start_column
+                    )
                 )
+
+                self.advance()
+                return None
     
             result += self.current_char
             self.advance()
@@ -156,7 +169,7 @@ class Lexer:
         )
 
     def read_string(self):
-        """handels strings"""
+        """Handles string literals."""
         start_line = self.line
         start_column = self.column
     
@@ -164,14 +177,25 @@ class Lexer:
     
         result = ""
     
-        while self.current_char is not None and self.current_char != "'":
+        while (
+            self.current_char is not None
+            and self.current_char != "'"
+            and self.current_char != "\n"
+        ):
             result += self.current_char
             self.advance()
     
-        if self.current_char is None:
-            raise ValueError(
-                f"Unterminated string at line {start_line}, column {start_column}"
+        # Check for missing closing quote
+        if self.current_char != "'":
+            self.diagnostics.add_error(
+                CompilerError(
+                    ErrorType.LEXICAL,
+                    "Unterminated string literal.",
+                    start_line,
+                    start_column
+                )
             )
+            return None
     
         self.advance()  # Skip closing quote
     
@@ -197,7 +221,7 @@ class Lexer:
             )
     
         #3 Identifier, keyword or data type
-        if self.current_char.isalpha():
+        if self.current_char.isascii() and self.current_char.isalpha():
             return self.read_identifier()
     
         #4 Integer or real number
@@ -257,10 +281,20 @@ class Lexer:
             )
     
         # 9. Unknown character
-        raise ValueError(
-            f"Unexpected character '{self.current_char}' "
-            f"at line {self.line}, column {self.column}"
+        invalid_char = self.current_char
+
+        self.diagnostics.add_error(
+            CompilerError(
+                ErrorType.LEXICAL,
+                f"Unexpected character '{invalid_char}'",
+                self.line,
+                self.column
+            )
         )
+
+        self.advance()
+
+        return None
 
     def tokenize(self):
         """recognize all tokens"""
@@ -268,7 +302,10 @@ class Lexer:
     
         while True:
             token = self.next_token()
-    
+
+            if token is None:
+                continue
+
             tokens.append(token)
     
             if token.type == TokenType.EOF:
