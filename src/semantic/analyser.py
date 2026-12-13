@@ -65,8 +65,12 @@ class Analyzer:
         columns = list(table.values())
 
         # Check the number of values
-        if len(instruction.values) > len(columns):
-            self.report_error("Too many values in INSERT.")
+        if len(instruction.values) != len(columns):
+            self.report_error(
+                f"Expected {len(columns)} values, "
+                f"received {len(instruction.values)}."
+            )
+            return
     
         # 4. Check type compatibility
         for i, value in enumerate(instruction.values):
@@ -92,31 +96,31 @@ class Analyzer:
 
 
     def SelectCheck(self, instruction: Select):
-        
+
         # 1. Check table existence
         if not self.symbol_table.table_exists(instruction.table_name):
             self.report_error(
                 f"Table '{instruction.table_name}' is not declared."
             )
             return
-    
+
         # 2. Check selected columns
         if instruction.columns != "*":
-        
+
             for column_name in instruction.columns:
-            
+
                 if not self.symbol_table.column_exists(
                     instruction.table_name, column_name
                 ):
                     self.report_error(
                         f"Column '{column_name}' does not exist."
                     )
-    
+
         # 3. Check WHERE condition
         if instruction.condition is not None:
-        
+
             condition = instruction.condition
-    
+
             # Check whether the condition attribute exists
             if not self.symbol_table.column_exists(
                 instruction.table_name, condition.attribute
@@ -125,12 +129,12 @@ class Analyzer:
                     f"Column '{condition.attribute}' does not exist."
                 )
                 return
-    
+
             # Retrieve the attribute definition
             column = self.symbol_table.get_column(
                 instruction.table_name, condition.attribute
             )
-    
+
             # Check type compatibility
             if condition.value.data_type != column["type"]:
                 self.report_error(
@@ -138,13 +142,13 @@ class Analyzer:
                     f"Expected {column['type']}, "
                     f"received {condition.value.data_type}."
                 )
-    
+
             allowed_operators = {
                 "INTEGER": ["=", "!=", "<", ">", "<=", ">="],
                 "REAL": ["=", "!=", "<", ">", "<=", ">="],
                 "STRING": ["=", "!="]
             }
-    
+
             if condition.operator not in allowed_operators[column["type"]]:
                 self.report_error(
                     f"Operator '{condition.operator}' "
