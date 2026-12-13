@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StructSQL Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9eef3;--panel:#fff;--ink:#14263a;--mute:#5b6b7d;--line:#cbd5df;--blue:#1d52d6;--ok:#137a55;--bad:#c0303f}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1824;--panel:#152334;--ink:#e3ebf4;--mute:#93a4b8;--line:#2b3d52;--blue:#7da2ff;--ok:#4fcb98;--bad:#ff7c88}}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px "IBM Plex Sans",system-ui,sans-serif}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 16px}
+h1{font-size:18px;margin:0 auto 0 0}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+button:disabled{opacity:.5;cursor:wait}
+nav{display:flex;flex-wrap:wrap}
+nav button{border-radius:0;margin-left:-1px;border-bottom:4px solid var(--line)}
+nav button:first-child{border-radius:6px 0 0 6px}nav button:last-child{border-radius:0 6px 6px 0}
+nav button.ok{border-bottom-color:var(--ok)}nav button.bad{border-bottom-color:var(--bad)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) 170px;gap:10px;padding:0 16px 16px}
+section{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.bar{display:flex;gap:4px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);min-height:45px}
+.tab{border:0;padding:5px 10px}.tab[aria-selected=true]{background:var(--blue);color:var(--panel)}
+.code,pre,td,th{font:13px/20px "IBM Plex Mono",Consolas,monospace}
+#editor{flex:1;display:flex;min-height:0}
+#nums{margin:0;padding:10px 8px;overflow:hidden;text-align:right;color:var(--mute);border-right:1px solid var(--line);min-width:44px}
+#nums b{display:block;background:var(--bad);color:var(--panel);border-radius:3px}
+textarea{flex:1;min-width:0;border:0;resize:none;padding:10px;background:transparent;color:inherit;white-space:pre;tab-size:4}
+.view{flex:1;overflow:auto;padding:10px}pre{margin:0;white-space:pre}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:3px 8px;border-bottom:1px solid var(--line)}
+#log{grid-column:1/-1}
+.err{display:block;width:100%;text-align:left;border:0;border-left:3px solid var(--bad);border-radius:0;margin-bottom:4px}
+.mute{color:var(--mute)}
+@media(max-width:800px){body{height:auto}main{grid-template-columns:1fr;grid-template-rows:380px 380px 200px}}
+</style>
+<header>
+  <h1>StructSQL Studio</h1>
+  <button id="load">Charger un fichier</button>
+  <input type="file" id="file" accept=".ssql,.sql,.txt" hidden>
+  <nav aria-label="Phases de compilation">
+    <button data-p="lex">1. Lexicale</button><button data-p="syn">2. Syntaxique</button><button data-p="sem">3. Sémantique</button><button data-p="gen">4. Générer le C</button><button data-p="run">5. Exécuter</button>
+  </nav>
+</header>
+<main>
+  <section>
+    <div class="bar"><strong id="name">programme.ssql</strong></div>
+    <div id="editor"><pre id="nums"></pre><textarea id="src" class="code" spellcheck="false" wrap="off" aria-label="Code source StructSQL"></textarea></div>
+  </section>
+  <section>
+    <div class="bar" role="tablist">
+      <button class="tab" data-t="tokens">Tokens</button><button class="tab" data-t="code">Code C</button><button class="tab" data-t="output">Résultats</button>
+    </div>
+    <div class="view" id="view"></div>
+  </section>
+  <section id="log"><div class="bar"><strong id="status" role="status">Prêt</strong></div><div class="view" id="msgs"></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s), all=s=>document.querySelectorAll(s), src=$('#src');
+const NAMES={lex:'Analyse lexicale',syn:'Analyse syntaxique',sem:'Analyse sémantique',gen:'Génération du code C',run:'Exécution'};
+const ORDER=Object.keys(NAMES);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let data={}, tab='tokens', bad=new Set(), version=0;
+
+function numbers(){
+  $('#nums').innerHTML=src.value.split('\n').map((_,i)=>bad.has(i+1)?`<b>${i+1}</b>`:i+1+'\n').join('');
+  $('#nums').scrollTop=src.scrollTop;
+}
+function show(t){
+  tab=t;
+  all('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  let h='';
+  if(t==='tokens'&&data.tokens) h='<table><tr><th>Type<th>Lexème<th>Ligne<th>Col.</tr>'+data.tokens.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)).join('')).join('')+'</table>';
+  if(t!=='tokens'&&data[t]!==undefined) h='<pre>'+esc(data[t])+'</pre>';
+  const hint={tokens:'l’analyse lexicale',code:'la génération du C',output:'l’exécution'}[t];
+  $('#view').innerHTML=h||`<p class="mute">Lancez ${hint} pour remplir cet onglet.</p>`;
+}
+function reset(){
+  version++; data={}; bad.clear();
+  all('nav button').forEach(b=>b.className='');
+  $('#msgs').innerHTML=''; $('#status').textContent='Prêt'; numbers(); show(tab);
+}
+function goto(line,col){
+  const lines=src.value.split('\n');
+  const at=lines.slice(0,line-1).join('\n').length+(line>1?1:0)+(col||1)-1;
+  src.focus(); src.setSelectionRange(at,at+1); src.scrollTop=(line-3)*20;
+}
+async function run(phase){
+  reset(); const v=version;
+  all('nav button').forEach(b=>b.disabled=true); $('#status').textContent=NAMES[phase]+' en cours…';
+  try{
+    const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:src.value,phase})});
+    const res=await r.json();
+    if(v!==version) return;
+    data=res;
+    const stop=ORDER.indexOf(res.ok?phase:res.failed);
+    all('nav button').forEach((b,i)=>b.className=i<stop||(i===stop&&res.ok)?'ok':i===stop?'bad':'');
+    res.errors.forEach(e=>{
+      if(e.line) bad.add(e.line);
+      const b=document.createElement('button'); b.className='err code';
+      b.textContent=(e.line?`Ligne ${e.line}, col. ${e.column??'?'} : `:'')+e.message;
+      if(e.line) b.onclick=()=>goto(e.line,e.column);
+      $('#msgs').append(b);
+    });
+    $('#status').textContent=res.ok?NAMES[phase]+' réussie':NAMES[res.failed]+' : échec';
+    if(res.ok) $('#msgs').innerHTML='<span class="mute">Aucune erreur.</span>';
+    numbers(); show(res.output!==undefined&&phase==='run'?'output':res.code&&phase==='gen'?'code':'tokens');
+  }catch{ $('#status').textContent='Serveur injoignable. Relancez python studio.py.'; }
+  finally{ all('nav button').forEach(b=>b.disabled=false); }
+}
+all('nav button').forEach(b=>b.onclick=()=>run(b.dataset.p));
+all('.tab').forEach(b=>b.onclick=()=>show(b.dataset.t));
+src.oninput=reset;
+src.onscroll=()=>$('#nums').scrollTop=src.scrollTop;
+$('#load').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  src.value=(await f.text()).replace(/\r\n?/g,'\n'); $('#name').textContent=f.name; e.target.value=''; reset();
+};
+src.value=`PROGRAMME demo;
+CREATE TABLE etudiants (id INTEGER, nom STRING[20], moyenne REAL);
+INSERT INTO etudiants VALUES (1, 'Amine', 14.5);
+INSERT INTO etudiants VALUES (2, 'Sara', 9.25);
+SELECT nom, moyenne FROM etudiants WHERE moyenne >= 10.0;
+FIN`;
+reset(); show('tokens');
+</script>
