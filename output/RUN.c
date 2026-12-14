@@ -14,6 +14,18 @@ int main(void) {
     };
 
     if (!create_table(&table_etudiants)) return 1;
+    struct Table table_enseignant = {
+        .name = "enseignant",
+        .column_count = 3,
+        .record_count = 0,
+        .columns = {
+            {"id", "INTEGER", 0},
+            {"nom", "STRING", 20},
+            {"moyenne", "REAL", 0},
+        }
+    };
+
+    if (!create_table(&table_enseignant)) return 1;
     struct Value values_0[] = {
         {.type = VALUE_INTEGER, .data.integer_value = 1},
         {.type = VALUE_STRING, .data.string_value = "Amine"},

@@ -107,6 +107,7 @@ class Parser:
                     if not self.recover():
                         break
                     self.stack = [END_MARKER, "Instructions"]
+                    
             elif top == END_MARKER:
                 if self.current_token.type.name == "EOF":
                     if not self.diagnostics.has_errors():

@@ -22,7 +22,7 @@
 
 7.Application
  - compiler.py: Coordinates all compiler phases.
- - gui.py: Provides the Tkinter interface.
+ - gui.py: 
 
 8.Testing
  - test_lexer.py: Lexer tests.

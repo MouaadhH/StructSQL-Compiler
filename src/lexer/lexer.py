@@ -92,8 +92,7 @@ class Lexer:
         start_line = self.line
         result = ""
     
-        while (
-            self.current_char is not None and self.current_char.isascii() and self.current_char.isalnum()):
+        while (self.current_char is not None and self.current_char.isascii() and self.current_char.isalnum()):
     
             result += self.current_char
     

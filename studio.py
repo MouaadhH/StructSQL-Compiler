@@ -30,7 +30,7 @@ def execute(code):
         c, exe = Path(tmp, "RUN.c"), Path(tmp, "run.exe")
         c.write_text(code, encoding="utf-8")
         build = subprocess.run([cc, str(c), str(runtime / "runtime.c"), "-I", str(runtime), "-o", str(exe)],
-                               capture_output=True, text=True, errors="replace", timeout=30)
+                            capture_output=True, text=True, errors="replace", timeout=30)
         if build.returncode:
             raise RuntimeError("Échec de la compilation C :\n" + build.stderr)
         r = subprocess.run([str(exe)], cwd=tmp, capture_output=True, text=True, errors="replace", timeout=10)
