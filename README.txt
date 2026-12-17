@@ -22,7 +22,8 @@
 
 7.Application
  - compiler.py: Coordinates all compiler phases.
- - gui.py: 
+ - studio.py: gathering the graphical interface logic here 
+ -studio.html: the gui fixed at the loclahost..
 
 8.Testing
  - test_lexer.py: Lexer tests.
